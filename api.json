@@ -1,0 +1,99 @@
+{
+  "name": "weather lines",
+  "description": "a monochrome 10-day ensemble weather forecast (open-meteo data). other apps can link to the display with url params, or import forecast.js to get the same forecast as json rows or csv.",
+  "version": "1",
+  "docs": "https://github.com/particle/weather#for-other-apps",
+  "home": "https://particle.github.io/weather/",
+  "attribution": "weather data by open-meteo.com (cc by 4.0), air quality from copernicus cams. show this line wherever the data appears.",
+
+  "display": {
+    "url": "https://particle.github.io/weather/",
+    "about": "the visual page. link or iframe it. it is a picture for people: read the data from forecast.js, not from the page.",
+    "example": "https://particle.github.io/weather/?lat=53.35&lon=-6.26&name=dublin&model=ecmwf_ifs025&theme=dark",
+    "params": [
+      { "name": "lat", "type": "number", "range": [-90, 90], "required_with": "lon", "default": "viewer's current location, else last place they picked, else seattle (47.6062)", "notes": "lat and lon must both be given. giving them skips the current-location lookup" },
+      { "name": "lon", "type": "number", "range": [-180, 180], "required_with": "lat", "default": "as lat (-122.3321)" },
+      { "name": "name", "type": "string", "default": "'custom location' when lat/lon are given", "notes": "label only. it is not looked up, so it does not move the forecast" },
+      { "name": "model", "type": "enum", "values": ["gfs025", "ecmwf_ifs025", "google_weathernext2_ensemble"], "default": "gfs025", "notes": "unknown values fall back to gfs025" },
+      { "name": "theme", "type": "enum", "values": ["light", "dark"], "default": "viewer's last choice, else matches their device" }
+    ]
+  },
+
+  "module": {
+    "url": "https://particle.github.io/weather/forecast.js",
+    "type": "es module, browser or node 18+, no dependencies, no api key, cors open",
+    "import": "import { getForecast, toCSV } from 'https://particle.github.io/weather/forecast.js';",
+    "example": "const f = await getForecast({ place: 'kyoto, japan', days: 10 }); const rainy = f.daily.filter((d) => d.precip_chance >= 0.6);",
+    "functions": {
+      "getForecast(options)": "resolves to the forecast object below. throws an Error with a readable message on bad input or a failed request",
+      "toCSV(rows)": "csv text with a header line, for f.daily or f.hourly. empty cells are nulls",
+      "geocode(name)": "{ lat, lon, name } for the best match of a place name",
+      "aqiCategory(n)": "us epa category word for an aqi number"
+    },
+    "options": [
+      { "name": "lat", "type": "number", "range": [-90, 90], "notes": "give lat + lon, or place" },
+      { "name": "lon", "type": "number", "range": [-180, 180] },
+      { "name": "place", "type": "string", "notes": "looked up with open-meteo geocoding when lat/lon are missing. first match wins, so add a country for common names" },
+      { "name": "name", "type": "string", "default": "looked-up name, else 'lat, lon'" },
+      { "name": "model", "type": "enum", "values": ["gfs025", "ecmwf_ifs025", "google_weathernext2_ensemble"], "default": "gfs025", "notes": "31, 51 and 64 runs. anything else throws" },
+      { "name": "days", "type": "integer", "range": [1, 10], "default": 10, "notes": "day 1 is today at the place" },
+      { "name": "units", "type": "enum", "values": ["us", "metric"], "default": "us" },
+      { "name": "hourly", "type": "boolean", "default": true, "notes": "false leaves the hourly rows out" },
+      { "name": "air", "type": "boolean", "default": true, "notes": "false skips the air-quality request" }
+    ],
+    "result": {
+      "version": "string. bumps only when a field changes meaning or goes away",
+      "place": "{ name, lat, lon, timezone, utc_offset_seconds }",
+      "model": "{ key, label, runs }",
+      "units": "{ temp, precip, snow, wind, cloud }. us: °f, in, in, mph, %. metric: °c, mm, cm, km/h, %",
+      "generated": "iso utc time the object was built",
+      "air": "{ us_aqi, category, pm2_5, time } right now, or null. modeled (copernicus cams), not a forecast",
+      "daily": "array of day rows, see daily_fields",
+      "hourly": "array of hour rows, see hourly_fields",
+      "view": "link to the display for the same place and model",
+      "attribution": "the line to show with the data"
+    },
+    "daily_fields": {
+      "date": "yyyy-mm-dd, local to the place",
+      "weekday": "sunday … saturday",
+      "high": "highest hourly average temp",
+      "low": "lowest hourly average temp",
+      "high_runs_min": "lowest of the runs' highs (with high_runs_max: how sure the forecast is)",
+      "high_runs_max": "highest of the runs' highs",
+      "feels_high": "highest feels-like temp (wind chill / heat index)",
+      "feels_low": "lowest feels-like temp",
+      "precip": "total precipitation, average of the runs",
+      "precip_chance": "0..1, share of runs with at least 0.01 in (0.25 mm) that day",
+      "precip_hours": "hours whose average is at least 0.004 in (0.1 mm)",
+      "snow": "total snowfall, average of the runs",
+      "wind_max": "highest hourly average wind speed",
+      "gust_max": "highest hourly average gust",
+      "cloud": "mean cloud cover, 0..100",
+      "sunrise": "local iso time, or null",
+      "sunset": "local iso time, or null",
+      "hours": "hours of data in the day (today and the last day can be partial)"
+    },
+    "hourly_fields": {
+      "time": "local iso hour (yyyy-mm-ddThh:mm)",
+      "temp": "average of the runs",
+      "temp_runs_min": "coldest run",
+      "temp_runs_max": "warmest run",
+      "feels": "feels-like temp",
+      "precip": "precipitation that hour",
+      "precip_chance": "0..1, share of runs with at least 0.004 in (0.1 mm) that hour",
+      "snow": "snowfall that hour",
+      "wind": "wind speed",
+      "gust": "wind gust",
+      "cloud": "cloud cover, 0..100"
+    }
+  },
+
+  "without_javascript": {
+    "about": "forecast.js runs in the caller. a client that can't run js can call open-meteo itself. these are the requests forecast.js makes (format=csv works on each).",
+    "ensemble": "https://ensemble-api.open-meteo.com/v1/ensemble?latitude=47.61&longitude=-122.33&models=gfs025&hourly=temperature_2m,apparent_temperature,precipitation,snowfall,wind_speed_10m,wind_gusts_10m,cloud_cover&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch&timezone=auto&forecast_days=10",
+    "sun": "https://api.open-meteo.com/v1/forecast?latitude=47.61&longitude=-122.33&daily=sunrise,sunset&timezone=auto&forecast_days=10",
+    "air": "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=47.61&longitude=-122.33&current=us_aqi,pm2_5&domains=auto&timezone=auto",
+    "geocode": "https://geocoding-api.open-meteo.com/v1/search?name=seattle&count=1&language=en&format=json",
+    "notes": "the ensemble response has one column per run: <var> (control) and <var>_member01 … <var>_memberNN. average them per hour to get the black line."
+  }
+}

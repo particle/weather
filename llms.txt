@@ -1,0 +1,13 @@
+# weather lines
+
+> a monochrome 10-day ensemble weather forecast at https://particle.github.io/weather/, built on open-meteo data. free, no api key.
+
+to use the forecast in another app, don't read the rendered page. import the data module, which returns the same forecast as json rows (or csv):
+
+    import { getForecast, toCSV } from 'https://particle.github.io/weather/forecast.js';
+    const f = await getForecast({ place: 'dublin', days: 10, units: 'metric' });
+    // f.daily[i]: date, weekday, high, low, feels_high, feels_low, precip, precip_chance (0..1), snow, wind_max, gust_max, cloud, sunrise, sunset …
+
+- [api.json](https://particle.github.io/weather/api.json): every option, its valid values, every output field and its units, and the display's url params
+- [readme](https://github.com/particle/weather#for-other-apps): the same in prose, with examples
+- attribution to show with the data: "weather data by open-meteo.com (cc by 4.0), air quality from copernicus cams"

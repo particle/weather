@@ -2,7 +2,7 @@
 
 a quiet, monochrome 10-day forecast in the spirit of the old lines.io weather view. each thin grey line is one run of an ensemble weather model; the black line is their average. where the grey lines bunch up the forecast is confident, where they fan out it isn't.
 
-one static `index.html`, no build step, no api key. the browser pulls data straight from [open-meteo](https://open-meteo.com/).
+one static `index.html`, no build step, no api key. the browser pulls data straight from [open-meteo](https://open-meteo.com/). other apps can pull the same forecast as json or csv with [`forecast.js`](#for-other-apps).
 
 ## what it shows
 
@@ -37,9 +37,73 @@ the thin grey runs are deliberately faint. the information they carry (how much 
 | param | example | default |
 |---|---|---|
 | `lat`, `lon` | `?lat=53.35&lon=-6.26` (skips current location) | your current location, else last place you picked, else seattle |
-| `name` | `&name=dublin` | `seattle, wa` |
-| `model` | `gfs025`, `ecmwf_ifs025`, `google_weathernext2_ensemble` | `gfs025` |
+| `name` | `&name=dublin` (a label only, used with `lat`/`lon`; it isn't looked up) | `custom location` with lat/lon |
+| `model` | `gfs025`, `ecmwf_ifs025`, `google_weathernext2_ensemble` (anything else falls back to gfs) | `gfs025` |
 | `theme` | `light`, `dark` | your last choice, else follows the device |
+
+## for other apps
+
+the page is a picture for people. other apps (a trip planner, a wardrobe picker) shouldn't scrape it: they can import `forecast.js`, which fetches the same ensemble data and hands back plain rows. it runs in any browser or node 18+, has no dependencies, needs no key, and github pages serves it cors-open, so it can be imported from any site.
+
+```js
+import { getForecast, toCSV } from 'https://particle.github.io/weather/forecast.js';
+
+const f = await getForecast({ place: 'kyoto, japan', days: 10 });
+
+// trip planner: days to line up museums
+const wet = f.daily.filter((d) => d.precip_chance >= 0.6);
+
+// wardrobe: dress for the feels-like low, plan for the warm end of the runs
+const today = f.daily[0];
+const coat = today.feels_low < 40 ? 'heavy' : today.feels_low < 55 ? 'light' : 'none';
+
+toCSV(f.daily);  // same rows as csv text
+```
+
+machine-readable version of all of this: [`api.json`](https://particle.github.io/weather/api.json) (linked from the page as `rel="service-desc"`, and summarized for agents in [`llms.txt`](https://particle.github.io/weather/llms.txt)).
+
+### getForecast options
+
+| option | valid values | default |
+|---|---|---|
+| `lat`, `lon` | -90..90, -180..180 | (give these or `place`) |
+| `place` | a place name, looked up with open-meteo geocoding (first match, so add a country for common names) | |
+| `name` | any label | looked-up name, else `lat, lon` |
+| `model` | `gfs025`, `ecmwf_ifs025`, `google_weathernext2_ensemble` (anything else throws) | `gfs025` |
+| `days` | 1..10 | 10 |
+| `units` | `us` (°f, in, mph), `metric` (°c, mm, cm snow, km/h) | `us` |
+| `hourly` | `false` leaves out the hourly rows | `true` |
+| `air` | `false` skips air quality | `true` |
+
+### what comes back
+
+`{ version, place: { name, lat, lon, timezone }, model: { key, label, runs }, units, generated, air, daily: [...], hourly: [...], view, attribution }`
+
+each `daily` row (dates are local to the place):
+
+| field | meaning |
+|---|---|
+| `date`, `weekday` | `2026-12-18`, `friday` |
+| `high`, `low` | from the average of the runs, same as the page's table |
+| `high_runs_min`, `high_runs_max` | spread of the runs' highs: narrow means a confident forecast |
+| `feels_high`, `feels_low` | feels-like (wind chill / heat index) |
+| `precip`, `snow` | day totals, average of the runs |
+| `precip_chance` | 0..1, share of runs with at least 0.01 in (0.25 mm) that day |
+| `precip_hours` | hours with measurable rain on the average line |
+| `wind_max`, `gust_max` | highest hourly average |
+| `cloud` | mean cloud cover, 0–100 |
+| `sunrise`, `sunset` | local iso times |
+| `hours` | hours of data in the day (today and the last day can be partial) |
+
+each `hourly` row: `time, temp, temp_runs_min, temp_runs_max, feels, precip, precip_chance, snow, wind, gust, cloud`.
+
+`air` is right-now only (`us_aqi`, `category`, `pm2_5`), or `null`. `view` is a link to this page for the same place and model. show `attribution` wherever the data appears.
+
+`version` only changes if a field changes meaning or goes away. new fields can appear without a bump.
+
+### without javascript
+
+a client that can't run js (a shell script, a spreadsheet import) can call open-meteo directly. `api.json` lists the exact requests `forecast.js` makes, and open-meteo answers any of them as csv with `&format=csv`. the ensemble response has one column per run (`temperature_2m`, `temperature_2m_member01` …), so you average them yourself.
 
 ## hosting on github pages
 
